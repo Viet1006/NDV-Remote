@@ -10,25 +10,53 @@ Làm lần lượt trên **cả hai máy**. Máy nào đã có Tailscale thì b�
 
 Tailscale nối hai máy thành một mạng riêng, để máy này thấy máy kia dù khác Wi-Fi hay khác nhà. Gói Personal miễn phí cho cá nhân.
 
-1. Mở https://tailscale.com/download/windows, tải về và chạy file cài. Windows hỏi quyền thì bấm **Yes**.
-2. Bấm biểu tượng Tailscale ở khay hệ thống (góc phải thanh taskbar, không thấy thì bấm mũi tên **^**), chọn **Log in**.
-3. Trình duyệt mở ra: đăng nhập bằng Google, Microsoft hoặc GitHub, rồi bấm **Connect** nếu được hỏi. Lần đầu đăng nhập thì Tailscale tự tạo tài khoản, câu hỏi khảo sát nào bỏ qua được thì bỏ qua.
-4. Sang máy kia làm y như vậy, **đăng nhập đúng tài khoản vừa dùng**. Ví dụ máy đầu chọn Google với một địa chỉ Gmail thì máy sau cũng chọn Google với địa chỉ đó. Khác tài khoản thì NDV Remote sẽ từ chối.
-5. Kiểm tra: mở https://login.tailscale.com/admin/machines, thấy đủ hai máy và đều ghi **Connected** là được.
+**1.1.** Mở https://tailscale.com/download/windows và bấm **Download Tailscale for Windows**.
+
+![Bấm nút Download Tailscale for Windows](docs/images/01-tai-tailscale.png)
+
+**1.2.** Mở file vừa tải và làm theo hướng dẫn cài. Windows hỏi quyền thì bấm **Yes**.
+
+**1.3.** Cài xong mà trang đăng nhập chưa tự hiện: bấm mũi tên **^** ở góc phải thanh taskbar **(1)**, bấm biểu tượng Tailscale **(2)** rồi chọn **Log in**.
+
+![Bấm mũi tên ở khay hệ thống rồi bấm biểu tượng Tailscale](docs/images/02-khay-he-thong.png)
+
+**1.4.** Trình duyệt mở trang đăng nhập: chọn một cách đăng nhập **(1)**, ví dụ **Sign in with Google**. Được hỏi kết nối máy này thì bấm **Connect**. Lần đầu đăng nhập thì Tailscale tự tạo tài khoản.
+
+![Chọn cách đăng nhập](docs/images/04-dang-nhap.png)
+
+**1.5.** Sang máy kia làm lại từ 1.1, **đăng nhập đúng tài khoản vừa dùng**. Máy đầu chọn Google thì máy sau cũng chọn Google với cùng địa chỉ Gmail. Khác tài khoản thì NDV Remote sẽ từ chối.
+
+**1.6.** Kiểm tra: bấm lại biểu tượng Tailscale trên từng máy. Phải thấy chữ **Connected** và **cùng một email** ở ô **(1)**.
+
+![Menu Tailscale hiện Connected và email đang đăng nhập](docs/images/03-menu-tailscale.png)
 
 ### Bước 2: Cài NDV Remote
 
-1. Tải [NdvRemote.exe](https://github.com/Viet1006/NDV-Remote/releases/latest/download/NdvRemote.exe) (không cần tải source code) rồi mở lên. Không cần cài .NET.
-   Nếu SmartScreen cảnh báo vì file chưa có chữ ký số, chọn **More info > Run anyway**.
-2. Windows hỏi quyền admin: trên máy **bị điều khiển** thì bấm **Yes** để điều khiển được cả UAC và màn hình khóa. Máy chỉ dùng để điều khiển máy khác thì bấm **No** cũng được.
-3. Windows hỏi về tường lửa: bấm **Allow / Cho phép**.
-4. Trên máy của bạn, chọn máy kia ở cột phải rồi bấm **Kết nối**.
+**2.1.** Mở [trang tải](https://github.com/Viet1006/NDV-Remote/releases/latest), kéo xuống phần **Assets** và bấm **NdvRemote.exe (1)**. Hai file "Source code" bên dưới không cần tải.
+
+![Bấm NdvRemote.exe trong phần Assets](docs/images/06-tai-ndv-remote.png)
+
+**2.2.** Mở file vừa tải. Nếu Windows hiện bảng xanh vì file chưa có chữ ký số: bấm **More info (1)**, rồi bấm **Run anyway (2)**.
+
+![Bấm More info rồi bấm Run anyway](docs/images/07-smartscreen.png)
+
+**2.3.** Windows hỏi quyền admin: trên máy **bị điều khiển** thì bấm **Yes (1)** để điều khiển được cả UAC và màn hình khóa. Máy chỉ dùng để điều khiển máy khác thì bấm **No** cũng được. Nếu Windows hỏi về tường lửa thì bấm **Allow (2)**.
+
+![Bấm Yes ở hộp xin quyền admin và Allow ở hộp tường lửa](docs/images/08-quyen-admin-tuong-lua.png)
+
+**2.4.** Trên máy của bạn, chọn máy kia trong danh sách **(1)** rồi bấm **Kết nối (2)**.
+
+![Chọn máy kia rồi bấm Kết nối](docs/images/09-ket-noi.png)
 
 ### Bước 3: Để máy bị điều khiển luôn vào được từ xa (nên làm)
 
-- **Kết nối được cả khi chưa ai đăng nhập Windows**, ví dụ sau khi khởi động lại: bấm biểu tượng Tailscale ở khay > **Preferences > Run unattended** > **Yes**.
-- **Không bị rớt sau vài tháng:** mặc định 180 ngày Tailscale bắt đăng nhập lại một lần, tới hạn mà bạn đang ở xa thì không vào được. Mở [trang quản lý máy](https://login.tailscale.com/admin/machines), bấm **...** cạnh máy đó, chọn **Disable key expiry**. Đổi lại, nếu mất máy thì phải tự vào trang này xóa nó đi.
-- **Không cho máy ngủ:** Settings > System > Power, đặt Sleep là **Never** khi cắm điện. Tắt màn hình thì không sao.
+**3.1. Kết nối được cả khi chưa ai đăng nhập Windows**, ví dụ sau khi khởi động lại: bấm biểu tượng Tailscale ở khay, chọn **Settings** (ô **(2)** trong ảnh ở mục 1.6), rồi bật **Run unattended (1)**. Bản Tailscale cũ hơn thì mục này nằm trong **Preferences**.
+
+![Bật Run unattended trong Settings của Tailscale](docs/images/05-run-unattended.png)
+
+**3.2. Không bị rớt sau vài tháng:** mặc định 180 ngày Tailscale bắt đăng nhập lại một lần, tới hạn mà bạn đang ở xa thì không vào được. Mở [trang quản lý máy](https://login.tailscale.com/admin/machines), bấm **...** cạnh máy đó, chọn **Disable key expiry**. Đổi lại, nếu mất máy thì phải tự vào trang này xóa nó đi.
+
+**3.3. Không cho máy ngủ:** Settings > System > Power, đặt Sleep là **Never** khi cắm điện. Tắt màn hình thì không sao.
 
 ### Không kết nối được?
 
@@ -72,7 +100,7 @@ Mở NDV Remote là app tự xin bật chế độ này: bấm **Yes** một l�
 
 App được chép vào `C:\Program Files\NDV Remote` và tự chạy cùng Windows với quyền hệ thống. Biểu tượng ở khay luôn hiện để người ngồi trước máy biết khi nào đang bị điều khiển.
 
-- Muốn kết nối được cả khi chưa ai đăng nhập Windows (ví dụ sau khi khởi động lại): bật **Preferences > Run unattended** trong Tailscale trên máy đó.
+- Muốn kết nối được cả khi chưa ai đăng nhập Windows (ví dụ sau khi khởi động lại): bật **Run unattended** trong Tailscale trên máy đó, xem [bước 3](#bước-3-để-máy-bị-điều-khiển-luôn-vào-được-từ-xa-nên-làm).
 - Cập nhật bản mới: mở file exe mới, đồng ý thay bản đang chạy rồi bấm **Yes**.
 - Đổi Tailscale sang tài khoản khác: phải gỡ chế độ hệ thống rồi bật lại, vì nó chỉ nhận tài khoản lúc cài.
 - Chat và chuyển file cần có người đã đăng nhập Windows và biểu tượng NDV Remote ở khay. File do app của người đó đọc/ghi, không phải tiến trình quyền hệ thống.

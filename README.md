@@ -2,12 +2,42 @@
 
 Điều khiển máy Windows từ xa, dùng cá nhân, không tốn phí. Hai máy nối với nhau qua mạng riêng Tailscale.
 
-## Cài đặt (làm trên cả hai máy)
+## Cài đặt
 
-1. Cài Tailscale từ https://tailscale.com/download/windows và đăng nhập **cùng một tài khoản** trên cả hai máy.
-2. Tải `NdvRemote.exe` ở mục [Releases](https://github.com/Viet1006/NDV-Remote/releases/latest) (không cần tải source code) rồi mở lên. Không cần cài .NET.
-3. Lần đầu, Windows có thể hỏi về tường lửa: bấm **Allow / Cho phép**.
+Làm lần lượt trên **cả hai máy**. Máy nào đã có Tailscale thì bỏ qua bước 1, chỉ cần kiểm tra hai máy đang dùng cùng một tài khoản.
+
+### Bước 1: Cài Tailscale
+
+Tailscale nối hai máy thành một mạng riêng, để máy này thấy máy kia dù khác Wi-Fi hay khác nhà. Gói Personal miễn phí cho cá nhân.
+
+1. Mở https://tailscale.com/download/windows, tải về và chạy file cài. Windows hỏi quyền thì bấm **Yes**.
+2. Bấm biểu tượng Tailscale ở khay hệ thống (góc phải thanh taskbar, không thấy thì bấm mũi tên **^**), chọn **Log in**.
+3. Trình duyệt mở ra: đăng nhập bằng Google, Microsoft hoặc GitHub, rồi bấm **Connect** nếu được hỏi. Lần đầu đăng nhập thì Tailscale tự tạo tài khoản, câu hỏi khảo sát nào bỏ qua được thì bỏ qua.
+4. Sang máy kia làm y như vậy, **đăng nhập đúng tài khoản vừa dùng**. Ví dụ máy đầu chọn Google với một địa chỉ Gmail thì máy sau cũng chọn Google với địa chỉ đó. Khác tài khoản thì NDV Remote sẽ từ chối.
+5. Kiểm tra: mở https://login.tailscale.com/admin/machines, thấy đủ hai máy và đều ghi **Connected** là được.
+
+### Bước 2: Cài NDV Remote
+
+1. Tải [NdvRemote.exe](https://github.com/Viet1006/NDV-Remote/releases/latest/download/NdvRemote.exe) (không cần tải source code) rồi mở lên. Không cần cài .NET.
    Nếu SmartScreen cảnh báo vì file chưa có chữ ký số, chọn **More info > Run anyway**.
+2. Windows hỏi quyền admin: trên máy **bị điều khiển** thì bấm **Yes** để điều khiển được cả UAC và màn hình khóa. Máy chỉ dùng để điều khiển máy khác thì bấm **No** cũng được.
+3. Windows hỏi về tường lửa: bấm **Allow / Cho phép**.
+4. Trên máy của bạn, chọn máy kia ở cột phải rồi bấm **Kết nối**.
+
+### Bước 3: Để máy bị điều khiển luôn vào được từ xa (nên làm)
+
+- **Kết nối được cả khi chưa ai đăng nhập Windows**, ví dụ sau khi khởi động lại: bấm biểu tượng Tailscale ở khay > **Preferences > Run unattended** > **Yes**.
+- **Không bị rớt sau vài tháng:** mặc định 180 ngày Tailscale bắt đăng nhập lại một lần, tới hạn mà bạn đang ở xa thì không vào được. Mở [trang quản lý máy](https://login.tailscale.com/admin/machines), bấm **...** cạnh máy đó, chọn **Disable key expiry**. Đổi lại, nếu mất máy thì phải tự vào trang này xóa nó đi.
+- **Không cho máy ngủ:** Settings > System > Power, đặt Sleep là **Never** khi cắm điện. Tắt màn hình thì không sao.
+
+### Không kết nối được?
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| Không thấy máy kia trong danh sách | Máy kia chưa bật Tailscale, hoặc hai máy khác tài khoản. Xem lại ở [trang quản lý máy](https://login.tailscale.com/admin/machines) rồi bấm **Tải lại danh sách** |
+| "Máy kia chỉ nhận máy đăng nhập cùng tài khoản Tailscale" | Đăng xuất Tailscale ở một máy rồi đăng nhập lại đúng tài khoản. Nếu đổi tài khoản ở máy bị điều khiển thì gỡ chế độ hệ thống rồi bật lại |
+| "Máy kia không trả lời" | Máy kia đang tắt, đang ngủ hoặc mất mạng |
+| "Máy kia chưa bật chế độ cho điều khiển" | Mở NDV Remote ở máy kia |
 
 ## Sử dụng
 

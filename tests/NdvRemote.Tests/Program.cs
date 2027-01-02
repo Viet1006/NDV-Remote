@@ -1,4 +1,4 @@
-// Chạy: dotnet run --project tests/NdvRemote.Tests -- [codec|capture|unit|auth|session|service|peer|peernet|peerui|clipboard|latency|perf|ram|close|ui]
+// Chạy: dotnet run --project tests/NdvRemote.Tests -- [codec|capture|unit|auth|session|service|peer|peernet|peerui|clipboard|image|latency|perf|ram|close|ui]
 // Không ghi tên nhóm thì chạy tất cả, trừ "latency", "perf", "ram", "close", "peernet", "peerui" và "ui" (mở cửa sổ thật).
 using System.Diagnostics;
 using System.Net;
@@ -26,7 +26,7 @@ internal static unsafe partial class Tests
         AppDomain.CurrentDomain.FirstChanceException += (_, e) => { if (e.Exception is NullReferenceException or AccessViolationException) Console.WriteLine("  LỖI NULL: " + e.Exception.Message + "\n" + new StackTrace(1)); };
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
-        var groups = new Dictionary<string, Action> { ["codec"] = Codec, ["capture"] = Capture, ["unit"] = Unit, ["auth"] = Auth, ["session"] = Session, ["clipboard"] = ClipboardTest, ["latency"] = () => Latency(args), ["perf"] = () => Perf(args), ["ram"] = Ram, ["close"] = () => Close(args), ["service"] = () => ServiceMode(args), ["peer"] = () => Peer(args), ["peernet"] = PeerNet, ["peerui"] = () => PeerUi(args), ["ui"] = () => Ui(args) };
+        var groups = new Dictionary<string, Action> { ["codec"] = Codec, ["capture"] = Capture, ["unit"] = Unit, ["auth"] = Auth, ["session"] = Session, ["clipboard"] = ClipboardTest, ["image"] = ImageTest, ["latency"] = () => Latency(args), ["perf"] = () => Perf(args), ["ram"] = Ram, ["close"] = () => Close(args), ["service"] = () => ServiceMode(args), ["peer"] = () => Peer(args), ["peernet"] = PeerNet, ["peerui"] = () => PeerUi(args), ["ui"] = () => Ui(args) };
         foreach (var g in args.Length > 0 && groups.ContainsKey(args[0]) ? [args[0]] : groups.Keys.Where(k => k is not ("ui" or "peerui" or "peernet" or "latency" or "perf" or "ram" or "close")))
         {
             Console.WriteLine($"== {g}");
@@ -602,19 +602,44 @@ internal static unsafe partial class Tests
 
     // ---- clipboard ----
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern IntPtr CreateWindowStationW(string? name, uint flags, uint access, IntPtr security);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr mode, uint flags, uint access, IntPtr security);
+    [DllImport("user32.dll")] private static extern IntPtr GetProcessWindowStation();
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool SetProcessWindowStation(IntPtr station);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool SetThreadDesktop(IntPtr desktop);
+
+    /// <summary>Chạy trong một window station riêng: clipboard ở đó tách hẳn, không đụng vào thứ người dùng đang copy.</summary>
     private static void ClipboardTest()
     {
-        // Chỉ thử khi khôi phục lại được nguyên vẹn thứ người dùng đang copy.
-        var formats = Clipboard.GetDataObject()?.GetFormats(false) ?? [];
-        string[] plain = ["Text", "UnicodeText", "OEMText", "Locale", "System.String"];
-        if (formats.Except(plain).Any()) { Console.WriteLine("  BỎ QUA: clipboard đang có nội dung khác chữ thường"); return; }
-        var saved = ClipboardSync.Read();
-        if (saved == null && formats.Length > 0) { Console.WriteLine("  BỎ QUA: không đọc được clipboard hiện tại"); return; }
-        void Pump() { for (int i = 0; i < 60; i++) { Application.DoEvents(); Thread.Sleep(5); } }
+        IntPtr own = GetProcessWindowStation(), station = CreateWindowStationW(null, 0, 0x037F, IntPtr.Zero);
+        if (station == IntPtr.Zero || !SetProcessWindowStation(station)) { Check(false, $"không tạo được clipboard riêng (lỗi {Marshal.GetLastWin32Error()})"); return; }
         try
         {
-            using var sync = new ClipboardSync();
-            var copied = new List<string>();
+            var desktop = CreateDesktopW("NdvTest", IntPtr.Zero, IntPtr.Zero, 0, 0x01FF, IntPtr.Zero);
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    if (GetProcessWindowStation() == own || !SetThreadDesktop(desktop)) { Check(false, $"không vào được clipboard riêng (lỗi {Marshal.GetLastWin32Error()})"); return; }
+                    WindowsFormsSynchronizationContext.AutoInstall = false; // nếu không DoEvents sẽ gỡ mất dòng dưới
+                    SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext()); // như trong cửa sổ app
+                    ClipboardSteps();
+                }
+                catch (Exception e) { Check(false, $"clipboard ném lỗi: {e}"); }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+        }
+        finally { SetProcessWindowStation(own); }
+    }
+
+    private static void ClipboardSteps()
+    {
+        void Pump() { for (int i = 0; i < 60; i++) { Application.DoEvents(); Thread.Sleep(5); } }
+        var copied = new List<string>();
+        using (var sync = new ClipboardSync())
+        {
             sync.TextCopied += copied.Add;
             Clipboard.SetText("người dùng copy");
             Pump();
@@ -623,7 +648,8 @@ internal static unsafe partial class Tests
             Pump();
             Check(ClipboardSync.Read() == "từ máy kia gửi sang" && copied.Count == 1, "chữ từ máy kia vào clipboard, không bị gửi ngược lại");
         }
-        finally { if (saved != null) Clipboard.SetText(saved); else Clipboard.Clear(); }
+        ClipboardImageTest(Pump);
+        ClipboardAppTest(Pump);
     }
 
     // ---- latency ----

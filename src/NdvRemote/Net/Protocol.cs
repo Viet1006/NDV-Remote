@@ -19,6 +19,7 @@ internal enum Msg : byte
     PeerReady = 60, Chat, PickFiles,
     FileOffer, FileEntry, FileData, FileDone, FileAbort, // bên gửi -> bên nhận
     FileAccept, FileAck, FileSaved, FileStop,            // bên nhận -> bên gửi
+    ImageStart, ImageData, ImageAck,                     // hình trong clipboard (từ bản 0.6.0)
     // Chỉ dùng nội bộ giữa service và app của người dùng
     RelayPeer = 90,
 }
@@ -64,10 +65,10 @@ internal static class Protocol
     public const string OpenPassword = "ndvremote";
     public const int NonceSize = 16, SaltSize = 16, ProofSize = 32;
 
-    public static bool IsPeer(Msg type) => type is >= Msg.PeerReady and <= Msg.FileStop;
+    public static bool IsPeer(Msg type) => type is >= Msg.PeerReady and <= Msg.ImageAck;
 
-    /// <summary>Dữ liệu file: chỉ gửi khi không còn gì khác đang chờ, để hình và chuột luôn đi trước.</summary>
-    public static bool IsBulk(Msg type) => type is Msg.FileEntry or Msg.FileData or Msg.FileDone or Msg.FileAbort;
+    /// <summary>Dữ liệu file và hình: chỉ gửi khi không còn gì khác đang chờ, để hình và chuột luôn đi trước.</summary>
+    public static bool IsBulk(Msg type) => type is Msg.FileEntry or Msg.FileData or Msg.FileDone or Msg.FileAbort or Msg.ImageData;
 
     public static byte[] DeriveKey(string password, byte[] salt) =>
         Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password.Normalize()), salt, 200_000, HashAlgorithmName.SHA256, 32);

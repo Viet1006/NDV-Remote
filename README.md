@@ -78,7 +78,7 @@ Tailscale nối hai máy thành một mạng riêng, để máy này thấy máy
 | Vào/ra toàn màn hình | `Ctrl+Alt+Enter` |
 | Hiện thanh công cụ khi toàn màn hình | Đưa chuột lên sát mép trên |
 | Giữ `Alt+Tab`, phím Windows ở lại máy mình | Bỏ chọn "Gửi phím Windows, Alt+Tab" |
-| Copy/paste chữ | Copy ở máy này, paste ở máy kia như bình thường |
+| Copy/paste chữ và hình ảnh | Copy ở máy này, paste ở máy kia như bình thường, dùng được cả hai chiều khi đang kết nối. Copy hình cần bản 0.6.0 trở lên ở cả hai máy, mỗi hình tối đa 30 MB. Copy file thì dùng nút **Gửi file** |
 | Hình giật vì mạng chậm | Chọn "Mượt, nhẹ mạng (720p, 60 hình/giây)", vẫn giật thì chọn "Tiết kiệm mạng (720p)" |
 
 Bấm X thì app thu xuống khay hệ thống và vẫn nhận kết nối. Muốn thoát hẳn: chuột phải vào biểu tượng ở khay, chọn **Thoát**.

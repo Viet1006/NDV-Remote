@@ -17,6 +17,8 @@ internal sealed class MainForm : Form
     private readonly NotifyIcon _tray;
     private readonly ToolTip _tips = new();
     private readonly List<ViewerForm> _viewers = [];
+    private readonly Dictionary<ViewerForm, ImageChannel> _viewerImages = [];
+    private readonly ImageChannel _hostImages;
     private HostServer? _host;
     private bool _exiting, _trayHintShown, _startHidden;
 
@@ -31,6 +33,7 @@ internal sealed class MainForm : Form
     private readonly ChatForm _chat;
     private PeerRelayClient? _relay;
     private bool _picking;
+    private volatile bool _hostPeerConnected;
 
     private readonly TextBox _address = ReadOnlyBox();
     private readonly Label _hostStatus = Theme.Label("");
@@ -85,10 +88,20 @@ internal sealed class MainForm : Form
         {
             _host?.Session?.SendClipboard(text);
             foreach (var v in _viewers) v.Client.SendClipboard(text);
+            _hostImages!.Cancel(); // chữ mới hơn hình đang gửi dở
+            foreach (var images in _viewerImages.Values) images.Cancel();
+        };
+        _clipboard.ImageCopied += png =>
+        {
+            if (_hostPeerConnected) _hostImages!.Send(png);
+            foreach (var images in _viewerImages.Values) images.Send(png);
         };
 
         _ = Handle; // cần có handle trước khi luồng nền gọi BeginInvoke
-        _peer = new PeerChannel((type, data) => { if (_relay is { } relay) relay.Send(type, data); else _host?.SendPeer(type, data); },
+        void SendToViewer(Msg type, byte[] data) { if (_relay is { } relay) relay.Send(type, data); else _host?.SendPeer(type, data); }
+        _hostImages = new ImageChannel(SendToViewer);
+        _hostImages.Received += png => OnUi(() => _ = _clipboard.SetImage(png));
+        _peer = new PeerChannel(SendToViewer,
             settings.GetReceiveFolder(), autoAccept: true);
         _peer.PickRequested += (request, folder) => OnUi(() => PickFilesForPeer(request, folder));
         _chat = new ChatForm(_peer, isViewer: false);
@@ -236,10 +249,10 @@ internal sealed class MainForm : Form
         _host = new HostServer(Protocol.OpenPassword, _options.Loopback, _options.Port) { Allowed = new OwnDevices(null, Tailscale.GetInfo) };
         _host.Changed += () => OnUi(UpdateHostUi);
         _host.ViewerConnected += name => OnUi(() => Announce(name));
-        _host.ClipboardReceived += text => OnUi(() => _clipboard.Set(text));
+        _host.ClipboardReceived += text => { _hostImages.Cancel(); OnUi(() => _clipboard.Set(text)); };
         _host.PeerConnected += OnPeerConnected;
-        _host.PeerDisconnected += _peer.Disconnect;
-        _host.PeerReceived += _peer.Handle;
+        _host.PeerDisconnected += OnPeerDisconnected;
+        _host.PeerReceived += OnPeerMessage;
         _host.Start();
     }
 
@@ -247,16 +260,31 @@ internal sealed class MainForm : Form
     {
         var relay = new PeerRelayClient(ServiceInfo.PeerPipeName);
         relay.ViewerConnected += OnPeerConnected;
-        relay.ViewerDisconnected += _peer.Disconnect;
-        relay.Received += _peer.Handle;
+        relay.ViewerDisconnected += OnPeerDisconnected;
+        relay.Received += OnPeerMessage;
         _relay = relay;
         relay.Start();
     }
 
     private void OnPeerConnected(string name)
     {
+        _hostImages.Cancel();
+        _hostPeerConnected = true;
         _peer.Connect();
         OnUi(() => _chat.Text = $"Chat và file - {name}");
+    }
+
+    private void OnPeerDisconnected()
+    {
+        _hostPeerConnected = false;
+        _hostImages.Cancel();
+        _peer.Disconnect();
+    }
+
+    private void OnPeerMessage(Msg type, byte[] data)
+    {
+        if (type is Msg.ImageStart or Msg.ImageData or Msg.ImageAck) _hostImages.Handle(type, data);
+        else _peer.Handle(type, data);
     }
 
     /// <summary>Máy điều khiển bấm "Lấy file": hộp chọn hiện ở đây, họ nhìn thấy và tự chọn qua màn hình từ xa.</summary>
@@ -283,9 +311,9 @@ internal sealed class MainForm : Form
         _host = null;
         if (host == null) return;
         // Máy chủ cũ đóng ở luồng nền: đừng để nó báo ngắt nhầm sang phiên mới đi qua service.
-        host.PeerDisconnected -= _peer.Disconnect;
-        host.PeerReceived -= _peer.Handle;
-        _peer.Disconnect();
+        host.PeerDisconnected -= OnPeerDisconnected;
+        host.PeerReceived -= OnPeerMessage;
+        OnPeerDisconnected();
         Task.Run(host.Dispose);
     }
 
@@ -451,6 +479,10 @@ internal sealed class MainForm : Form
     {
         var client = new ViewerClient(address, password, _quality.SelectedIndex, _options.Loopback, _options.Port);
         var viewer = new ViewerForm(client, _settings);
+        var images = new ImageChannel(client.SendPeer);
+        client.PeerReceived += images.Handle;
+        client.StateChanged += (state, _) => { if (state != ViewerState.Connected) images.Cancel(); };
+        images.Received += png => OnUi(() => _ = _clipboard.SetImage(png));
         bool opened = false;
         client.StateChanged += (state, message) => OnUi(() =>
         {
@@ -462,8 +494,10 @@ internal sealed class MainForm : Form
                 ShowConnectStatus($"Đang điều khiển {client.HostName}.", Theme.Accent);
                 _settings.RememberDevice(address, client.HostName, password == Protocol.OpenPassword ? null : password);
                 _viewers.Add(viewer);
+                _viewerImages[viewer] = images;
                 viewer.Show();
                 if (ClipboardSync.Read() is { } text) client.SendClipboard(text);
+                else _ = SendCurrentImage(images);
             }
             else if (state == ViewerState.Failed)
             {
@@ -480,13 +514,19 @@ internal sealed class MainForm : Form
                 ShowConnectStatus(message, Theme.Danger);
             }
         });
-        client.ClipboardReceived += text => OnUi(() => _clipboard.Set(text));
+        client.ClipboardReceived += text => { images.Cancel(); OnUi(() => _clipboard.Set(text)); };
         viewer.FormClosed += (_, _) =>
         {
             _viewers.Remove(viewer);
+            _viewerImages.Remove(viewer);
             if (_viewers.Count == 0) ShowConnectStatus("", Theme.Muted);
         };
         client.Start();
+    }
+
+    private static async Task SendCurrentImage(ImageChannel images)
+    {
+        if (await ClipboardSync.ReadImage() is { } png) images.Send(png);
     }
 
     private void ShowConnectStatus(string text, Color color) => (_connectStatus.Text, _connectStatus.ForeColor) = (text, color);
